@@ -2,8 +2,8 @@
 //
 //   swift scripts/logo/make-icons.swift
 //
-// app-icon-1024.png is the icon as a full square, small.svg the mark on a grid of 14 for 16 to 32 px, 3d-512.png and
-// flat.svg the mark on dark and on light grounds.
+// The mark is engraved, and the smaller an icon is, the fewer lines it has: large.svg from 512 px, medium.svg with 128 and
+// 256 px, and small.svg up to 64 px, without lines and on a grid of 14. medium-for-light.svg is the one for light grounds.
 import AppKit
 import SwiftUI
 
@@ -12,39 +12,45 @@ let root = folder.deletingLastPathComponent().deletingLastPathComponent()
 let icons = root.appendingPathComponent("frontend/src-tauri/icons")
 let pages = root.appendingPathComponent("frontend/public")
 
-func source(_ name: String) -> CGImage {
-  // A vector picture has no size of its own that is large enough
-  let picture = NSImage(contentsOf: folder.appendingPathComponent(name))!
-  var frame = CGRect(x: 0, y: 0, width: 1024, height: 1024)
-  if name.hasSuffix(".svg") { picture.size = frame.size }
-  return picture.cgImage(forProposedRect: &frame, context: nil, hints: nil)!
+/// A mark is one shape of straight lines. It is read from its file and drawn as such, because NSImage makes the lines soft.
+struct Mark {
+  let shape = CGMutablePath()
+  let box: [Double]
+
+  init(_ name: String) {
+    let text = try! String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+    box = text.firstMatch(of: #/viewBox="([^"]+)"/#)!.1.split(separator: " ").map { Double($0)! }
+    for step in text.firstMatch(of: #/ d="([MLZ\d. -]+)"/#)!.1.matches(of: #/([MLZ])(?:([\d.-]+) ([\d.-]+))?/#) {
+      guard let x = step.2.flatMap({ Double($0) }), let y = step.3.flatMap({ Double($0) }) else { shape.closeSubpath(); continue }
+      step.1 == "M" ? shape.move(to: CGPoint(x: x, y: y)) : shape.addLine(to: CGPoint(x: x, y: y))
+    }
+  }
+
+  func draw(_ context: CGContext, in frame: CGRect, color: CGColor = copper) {
+    context.saveGState()
+    // In the file y goes down
+    context.translateBy(x: frame.minX, y: frame.maxY)
+    context.scaleBy(x: frame.width / box[2], y: -frame.height / box[3])
+    context.translateBy(x: -box[0], y: -box[1])
+    context.addPath(shape)
+    context.setFillColor(color)
+    context.fillPath(using: .evenOdd)
+    context.restoreGState()
+  }
 }
 
-let art = source("app-icon-1024.png")
-let threeD = source("3d-512.png")
-let small = NSImage(contentsOf: folder.appendingPathComponent("small.svg"))!
+let copper = CGColor(srgbRed: 0xE8 / 255, green: 0x93 / 255, blue: 0x5A / 255, alpha: 1)
+/// The ground of the icon
+let ground = CGColor(srgbRed: 0x14 / 255, green: 0x10 / 255, blue: 0x0E / 255, alpha: 1)
+let (large, medium, small) = (Mark("large.svg"), Mark("medium.svg"), Mark("small.svg"))
 
 /// RGBA with 8 bits: Tauri takes nothing else.
 func draw(_ side: Int, _ paint: (CGContext) -> Void) -> CGImage {
   let context = CGContext(
     data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-  context.interpolationQuality = .high
   paint(context)
   return context.makeImage()!
-}
-
-/// The mark on the grid of 14, in one color
-func mark(_ context: CGContext, in frame: CGRect, color: NSColor) {
-  let side = Int(frame.width)
-  let shape = draw(side) { context in
-    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-    small.draw(in: CGRect(x: 0, y: 0, width: side, height: side))
-    context.setBlendMode(.sourceIn)
-    context.setFillColor(color.cgColor)
-    context.fill(CGRect(x: 0, y: 0, width: side, height: side))
-  }
-  context.draw(shape, in: frame)
 }
 
 /// The icon in a tile with round corners. `margin` is empty on each side, `radius` a part of the side of the tile.
@@ -63,23 +69,24 @@ func tile(_ side: Int, margin: CGFloat, radius: CGFloat, hasShadow: Bool) -> CGI
     }
     context.addPath(shape)
     context.clip()
-    // The light and dark parts of the big picture are only a blur there
-    if side > 64 { return context.draw(art, in: frame) }
-    let ground = [NSColor(srgbRed: 0.19, green: 0.19, blue: 0.19, alpha: 1), .black].map(\.cgColor) as CFArray
-    let shade = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: ground, locations: [0, 1])!
-    context.drawLinearGradient(shade, start: CGPoint(x: 0, y: frame.maxY), end: CGPoint(x: 0, y: frame.minY), options: [])
-    // Whole pixels for each step of the grid, and half ones where there is no room for that
-    let step = max((frame.width * 0.7 / 14).rounded(.down), 0.75)
-    let inside = (step * 14 / 2).rounded() * 2
-    let edge = ((size - inside) / 2).rounded()
-    mark(context, in: CGRect(x: edge, y: edge, width: inside, height: inside), color: .white)
+    context.setFillColor(ground)
+    context.fill(frame)
+    // The mark takes 79% of the tile. The engraved pictures have a margin of their own.
+    if side > 64 {
+      let inside = frame.width * 0.8187
+      return (side > 256 ? large : medium).draw(context, in: frame.insetBy(dx: (frame.width - inside) / 2, dy: (frame.width - inside) / 2))
+    }
+    // The bars of the small one are 2 steps of its grid wide, and have whole pixels
+    let step = (frame.width * 0.88 / 14 * 2).rounded(.down) / 2
+    let edge = ((size - step * 14) / 2).rounded(.down)
+    small.draw(context, in: CGRect(x: edge, y: size - edge - step * 14, width: step * 14, height: step * 14))
   }
 }
 
-/// The usual form of icons on macOS: 824 of 1024 pixels, and transparent around it
+/// The usual form of icons on macOS: 824 of 1024 pixels, and transparent around it. With 16 pixels there is no room for that.
 /// https://developer.apple.com/design/human-interface-guidelines/app-icons
 func macIcon(_ side: Int) -> CGImage {
-  let margin = (CGFloat(side) * 100 / 1024).rounded(.down)
+  let margin = side > 16 ? (CGFloat(side) * 100 / 1024).rounded(.down) : 0
   return tile(side, margin: margin, radius: 185.4 / 824, hasShadow: side > 32)
 }
 
@@ -134,9 +141,11 @@ for side in [16, 32, 128, 256, 512] { try write(fullIcon(side), side == 32 || si
 try write(fullIcon(1024), "icon.png")
 try ico([16, 24, 32, 48, 64, 256]).write(to: icons.appendingPathComponent("app_icon.ico"))
 
-// The icon in the menu bar: 18 points high, and the mark with 14 of them. macOS gives it its color.
-try write(draw(36) { mark($0, in: CGRect(x: 4, y: 4, width: 28, height: 28), color: .black) }, "menu_bar.png")
+// The icon in the menu bar: 18 points high, and the mark with 14 of them. Only its shape counts, macOS gives it its color.
+try write(draw(36) { small.draw($0, in: CGRect(x: 4, y: 4, width: 28, height: 28), color: .black) }, "menu_bar.png")
 
 // The interface
-try write(draw(256) { $0.draw(threeD, in: CGRect(x: 0, y: 0, width: 256, height: 256)) }, "logo-3d.png", in: pages)
-try Data(contentsOf: folder.appendingPathComponent("flat.svg")).write(to: pages.appendingPathComponent("logo-flat.svg"))
+for (name, page) in [("medium.svg", "logo-dark.svg"), ("medium-for-light.svg", "logo-light.svg")] {
+  try Data(contentsOf: folder.appendingPathComponent(name)).write(to: pages.appendingPathComponent(page))
+}
+try ico([16, 32, 48]).write(to: root.appendingPathComponent("frontend/src/app/favicon.ico"))

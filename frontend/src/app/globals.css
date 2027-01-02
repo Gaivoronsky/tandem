@@ -69,6 +69,8 @@
     --ok-ink: #63e16a;
     --warn-ink: #ffc45c;
     --sky: #66c6fb;
+    /* Only for the mark of the app */
+    --logo: #e8935a;
     --floating: #282725;
     --message: #3b3a37;
     --avatar: #262522;
@@ -124,6 +126,7 @@
     --ok-ink: #17702f;
     --warn-ink: #8a4d00;
     --sky: #2b97d8;
+    --logo: #8c4217;
     --floating: #ffffff;
     --message: #ffffff;
     --avatar: #ffffff;

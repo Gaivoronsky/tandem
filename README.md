@@ -1,7 +1,7 @@
 <div align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="frontend/public/logo-3d.png" />
-        <img src="frontend/public/logo-flat.svg" width="128" height="128" alt="" />
+        <source media="(prefers-color-scheme: dark)" srcset="frontend/public/logo-dark.svg" />
+        <img src="frontend/public/logo-light.svg" width="128" height="128" alt="" />
     </picture>
     <h1>Tandem</h1>
     <p>Records meetings, writes down what was said and summarizes it. On a Mac it also writes what you dictate into any program.</p>

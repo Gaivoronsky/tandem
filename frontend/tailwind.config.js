@@ -42,6 +42,7 @@ module.exports = {
         ok: { DEFAULT: '#1d8238', ink: 'var(--ok-ink)', soft: 'rgba(48, 209, 88, 0.14)' },
         warn: { DEFAULT: '#a35c00', ink: 'var(--warn-ink)', soft: 'rgba(255, 179, 64, 0.13)' },
         sky: 'var(--sky)',
+        logo: 'var(--logo)',
 
         // Names that the shadcn components use
         background: solid('background'),

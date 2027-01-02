@@ -6,7 +6,7 @@ How the interface looks and which parts to build it from. The colors and sizes a
 
 - **Layers differ by lightness.** The window, a card, a selected item: each is lighter than what is behind it, with a thin light border. No shadows on cards, no gradients, no colored panels. The one exception is the [light](#light) of a meeting that is recorded or processed.
 - **The window is translucent on macOS.** It takes its tint from the wallpaper. Never put an opaque full-size background on a page. Windows and Linux get an opaque window.
-- **Color has a meaning.** Blue is a switch, a selected choice or the main button. Red is recording or deleting. Speakers have their own colors. Everything else is white with some opacity.
+- **Color has a meaning.** Blue is a switch, a selected choice or the main button. Red is recording or deleting. Speakers have their own colors. Everything else is white with some opacity. Only the [mark](#logo) of the app is copper.
 - **Weight and brightness show what matters**, not size. Most text is 13 px.
 - **Dialogs and settings open over the dimmed window.** The page behind keeps its state.
 - **Text must be readable.** At least 4.5:1. `ink-faint` is only for decoration and disabled things.
@@ -124,12 +124,14 @@ Texts and documents write a place as `Settings > Sound > Microphones`. A [test](
 
 The pictures are in [scripts/logo](../scripts/logo), and [make-icons.swift](../scripts/logo/make-icons.swift) makes all icons of the app out of them. [Mark.tsx](../frontend/src/components/Mark.tsx) has the mark for the interface:
 
-- `Mark` next to text, in the color of the text. It is drawn on a grid of 14: only 14 or 28 px.
-- `LargeMark` from 64 px, with depth on dark and flat on light.
+- `Mark` next to text, without lines. It is drawn on a grid of 14: only 14 or 28 px.
+- `LargeMark` from 64 px, engraved. It has one picture for dark and one for light grounds.
+
+The icon of the app has three pictures of the mark: with many lines from 512 px, with fewer at 128 and 256 px, and without lines up to 64 px, where lines would only be a blur. In [tauri.conf.json](../frontend/src-tauri/tauri.conf.json) the small icon is the first one, because Linux takes that for its tray.
 
 In the menu bar the mark is a template picture, so that macOS gives it its color. The [dot](../frontend/src-tauri/recording-window/MenuBar.swift) in its upper right corner tells what the app does.
 
-The mark has no color of its own. Do not give it one, and do not use it as a decoration.
+The mark is copper: `#e8935a` on dark and `#8c4217` on light grounds, which is `text-logo`. The icon has the ground `#14100e`. Do not use this color for anything else, and do not use the mark as a decoration.
 
 ## Sizes
 
